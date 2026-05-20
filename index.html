@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>MosquitoWatch — Integrated Surveillance Platform</title>
+
+		<!-- Fonts -->
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link
+			href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+			rel="stylesheet"
+		/>
+
+		<!-- Libraries -->
+		<link
+			rel="stylesheet"
+			href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
+		/>
+		<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+		<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+		<!-- App styles -->
+		<link rel="stylesheet" href="styles.css" />
+	</head>
+	<body>
+		<!-- ══════════════════════════════════════════
+     NAVBAR
+══════════════════════════════════════════ -->
+		<nav>
+			<a
+				class="nav-logo"
+				href="#"
+				onclick="
+					showPage('dashboard');
+					return false;
+				"
+			>
+				<div class="nav-logo-icon">🦟</div>
+				<span class="nav-logo-text">Mosquito<span>Watch</span></span>
+			</a>
+
+			<div class="nav-links">
+				<button class="nav-link active" onclick="showPage('dashboard')">
+					Dashboard
+				</button>
+				<button class="nav-link" onclick="showPage('map')">
+					Map View
+				</button>
+				<button class="nav-link" onclick="showPage('machines')">
+					Machine Network
+				</button>
+				<button class="nav-link" onclick="showPage('species')">
+					Species Analytics
+				</button>
+				<button class="nav-link" onclick="showPage('reports')">
+					Reports
+				</button>
+			</div>
+
+			<div class="nav-right">
+				<span class="alert-badge">7 Active Alerts</span>
+				<div class="nav-status">
+					<span class="status-dot"></span>
+					<span>Live</span>
+				</div>
+				<span class="nav-time" id="nav-clock">--:--:--</span>
+			</div>
+		</nav>
+
+		<!-- ══════════════════════════════════════════
+     PAGE: DASHBOARD
+══════════════════════════════════════════ -->
+		<div id="page-dashboard" class="page active">
+			<div class="page-inner">
+				<!-- Key metrics -->
+				<div class="stats-grid mb24">
+					<div class="stat-card amber">
+						<div class="stat-label">Total Detected Today</div>
+						<div class="stat-value amber" data-count="184732">
+							0
+						</div>
+						<div class="stat-sub">
+							<span class="trend-up">▲ 12.4%</span>&nbsp;vs
+							yesterday
+						</div>
+					</div>
+					<div class="stat-card red">
+						<div class="stat-label">High-Risk Zones</div>
+						<div class="stat-value red" data-count="23">0</div>
+						<div class="stat-sub">
+							<span class="trend-up">▲ 3</span>&nbsp;new since
+							06:00
+						</div>
+					</div>
+					<div class="stat-card teal">
+						<div class="stat-label">Active Machines</div>
+						<div class="stat-value teal" data-count="847">0</div>
+						<div class="stat-sub">
+							<span style="color: var(--text-secondary)"
+								>892 total</span
+							>&nbsp;· 45 offline
+						</div>
+					</div>
+					<div class="stat-card blue">
+						<div class="stat-label">Avg. Humidity</div>
+						<div class="stat-value blue" data-count="78">0</div>
+						<div class="stat-sub">
+							% RH&nbsp;·&nbsp;<span
+								style="color: var(--accent-amber)"
+								>Conducive</span
+							>
+						</div>
+					</div>
+				</div>
+
+				<!-- Environmental summary -->
+				<div class="env-grid mb24">
+					<div class="env-card">
+						<div class="env-icon">🌡️</div>
+						<div class="env-value">28.4°C</div>
+						<div class="env-label">Avg Temperature</div>
+					</div>
+					<div class="env-card">
+						<div class="env-icon">💧</div>
+						<div class="env-value">78%</div>
+						<div class="env-label">Avg Humidity</div>
+					</div>
+					<div class="env-card">
+						<div class="env-icon">🌧️</div>
+						<div class="env-value">14 mm</div>
+						<div class="env-label">Rainfall (24 h)</div>
+					</div>
+					<div class="env-card">
+						<div class="env-icon">💨</div>
+						<div class="env-value">11 km/h</div>
+						<div class="env-label">Wind Speed</div>
+					</div>
+				</div>
+
+				<!-- Forecast + Alerts -->
+				<div class="grid-7-5 mb24">
+					<div class="card">
+						<div class="card-header">
+							<span class="card-title-lg"
+								>Population Trend &amp; 7-Day Forecast</span
+							>
+							<span class="risk-badge high">Increasing Risk</span>
+						</div>
+						<div class="chart-wrap" style="height: 210px">
+							<canvas id="forecastChart"></canvas>
+						</div>
+						<div class="forecast-row" id="forecastRow"></div>
+					</div>
+
+					<div class="card">
+						<div class="card-header">
+							<span class="card-title-lg">Active Alerts</span>
+							<span class="badge">7</span>
+						</div>
+						<div class="alert-list" id="alertList"></div>
+					</div>
+				</div>
+
+				<!-- Species + Hourly -->
+				<div class="grid-5-7">
+					<div class="card">
+						<div class="card-header">
+							<span class="card-title-lg"
+								>Species Distribution Today</span
+							>
+						</div>
+						<div class="chart-wrap" style="height: 220px">
+							<canvas id="speciesDoughnut"></canvas>
+						</div>
+					</div>
+
+					<div class="card">
+						<div class="card-header">
+							<span class="card-title-lg"
+								>Hourly Activity (Last 24 h)</span
+							>
+							<span
+								style="
+									font-size: 11px;
+									color: var(--text-muted);
+								"
+								>All stations</span
+							>
+						</div>
+						<div class="chart-wrap" style="height: 220px">
+							<canvas id="hourlyChart"></canvas>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- ══════════════════════════════════════════
+     PAGE: MAP VIEW
+══════════════════════════════════════════ -->
+		<div id="page-map" class="page">
+			<div class="map-layout">
+				<div id="leaflet-map"></div>
+
+				<div class="map-sidebar">
+					<div class="map-sidebar-section">
+						<div class="map-sidebar-title">Layer Controls</div>
+						<div class="map-controls">
+							<div
+								class="map-toggle"
+								onclick="toggleLayer('heatmap', this)"
+							>
+								<span>🌡️ Density Heatmap</span>
+								<div
+									class="toggle-switch on"
+									id="toggle-heatmap"
+								>
+									<div class="toggle-knob"></div>
+								</div>
+							</div>
+							<div
+								class="map-toggle"
+								onclick="toggleLayer('machines', this)"
+							>
+								<span>📡 Machine Markers</span>
+								<div
+									class="toggle-switch on"
+									id="toggle-machines"
+								>
+									<div class="toggle-knob"></div>
+								</div>
+							</div>
+							<div
+								class="map-toggle"
+								onclick="toggleLayer('zones', this)"
+							>
+								<span>🗺️ Risk Zones</span>
+								<div class="toggle-switch on" id="toggle-zones">
+									<div class="toggle-knob"></div>
+								</div>
+							</div>
+						</div>
+					</div>
+
+					<div class="map-sidebar-section">
+						<div class="map-sidebar-title">Heatmap Legend</div>
+						<div class="legend-bar"></div>
+						<div class="legend-labels">
+							<span>Low</span><span>Med</span><span>High</span
+							><span>Critical</span>
+						</div>
+						<div
+							style="
+								margin-top: 10px;
+								font-size: 11px;
+								color: var(--text-muted);
+							"
+						>
+							Mosquito density per km² per 24 h period
+						</div>
+					</div>
+
+					<div class="map-sidebar-section">
+						<div class="map-sidebar-title">Top High-Risk Zones</div>
+						<div class="zone-list" id="sidebarZones"></div>
+					</div>
+
+					<div class="map-sidebar-section">
+						<div class="map-sidebar-title">
+							Surveillance Summary
+						</div>
+						<div
+							style="
+								display: flex;
+								flex-direction: column;
+								gap: 0;
+							"
+						>
+							<div
+								style="
+									display: flex;
+									justify-content: space-between;
+									font-size: 12px;
+									padding: 7px 0;
+									border-bottom: 1px solid var(--border);
+								"
+							>
+								<span style="color: var(--text-secondary)"
+									>Machines online</span
+								>
+								<span
+									class="mono-num"
+									style="color: var(--accent-green)"
+									>847</span
+								>
+							</div>
+							<div
+								style="
+									display: flex;
+									justify-content: space-between;
+									font-size: 12px;
+									padding: 7px 0;
+									border-bottom: 1px solid var(--border);
+								"
+							>
+								<span style="color: var(--text-secondary)"
+									>Total zones</span
+								>
+								<span class="mono-num">142</span>
+							</div>
+							<div
+								style="
+									display: flex;
+									justify-content: space-between;
+									font-size: 12px;
+									padding: 7px 0;
+									border-bottom: 1px solid var(--border);
+								"
+							>
+								<span style="color: var(--text-secondary)"
+									>Critical zones</span
+								>
+								<span
+									class="mono-num"
+									style="color: var(--accent-red)"
+									>8</span
+								>
+							</div>
+							<div
+								style="
+									display: flex;
+									justify-content: space-between;
+									font-size: 12px;
+									padding: 7px 0;
+								"
+							>
+								<span style="color: var(--text-secondary)"
+									>Last sync</span
+								>
+								<span class="mono-num" id="lastSync"
+									>--:--</span
+								>
+							</div>
+						</div>
+					</div>
+				</div>
+				<!-- /map-sidebar -->
+			</div>
+			<!-- /map-layout -->
+		</div>
+
+		<!-- ══════════════════════════════════════════
+     PAGE: MACHINE NETWORK
+══════════════════════════════════════════ -->
+		<div id="page-machines" class="page">
+			<div class="page-inner">
+				<div class="section-header">
+					<div>
+						<div class="section-title">Machine Network</div>
+						<div class="section-sub">
+							892 deployed units across 142 surveillance zones
+						</div>
+					</div>
+					<div
+						style="
+							display: flex;
+							gap: 16px;
+							align-items: center;
+							font-size: 12px;
+							color: var(--text-secondary);
+						"
+					>
+						<span
+							><span style="color: var(--accent-green)">●</span>
+							847 Online</span
+						>
+						<span
+							><span style="color: var(--accent-amber)">●</span>
+							31 Warning</span
+						>
+						<span
+							><span style="color: var(--text-muted)">●</span> 14
+							Offline</span
+						>
+					</div>
+				</div>
+
+				<div
+					class="stats-grid mb24"
+					style="grid-template-columns: repeat(5, 1fr)"
+				>
+					<div class="stat-card green">
+						<div class="stat-label">Online Rate</div>
+						<div class="stat-value green">94.9%</div>
+						<div class="stat-sub">of 892 total</div>
+					</div>
+					<div class="stat-card amber">
+						<div class="stat-label">Avg Battery</div>
+						<div class="stat-value amber">71%</div>
+						<div class="stat-sub">12 below 20%</div>
+					</div>
+					<div class="stat-card blue">
+						<div class="stat-label">Data Points (24 h)</div>
+						<div class="stat-value blue">1.2M</div>
+						<div class="stat-sub">env + count</div>
+					</div>
+					<div class="stat-card teal">
+						<div class="stat-label">Avg Sync Gap</div>
+						<div class="stat-value teal">4.2m</div>
+						<div class="stat-sub">minutes</div>
+					</div>
+					<div class="stat-card red">
+						<div class="stat-label">Needs Attention</div>
+						<div class="stat-value red">45</div>
+						<div class="stat-sub">offline / warning</div>
+					</div>
+				</div>
+
+				<div class="card">
+					<div class="machine-toolbar">
+						<input
+							class="search-box"
+							id="machineSearch"
+							placeholder="Search by ID, zone, district…"
+							oninput="renderMachineTable()"
+						/>
+						<select
+							class="filter-select"
+							id="statusFilter"
+							onchange="renderMachineTable()"
+						>
+							<option value="">All Status</option>
+							<option>online</option>
+							<option>warning</option>
+							<option>offline</option>
+						</select>
+						<select
+							class="filter-select"
+							id="districtFilter"
+							onchange="renderMachineTable()"
+						>
+							<option value="">All Districts</option>
+							<option>Dhaka North</option>
+							<option>Dhaka South</option>
+							<option>Mirpur</option>
+							<option>Uttara</option>
+							<option>Mohammadpur</option>
+							<option>Rayer Bazar</option>
+							<option>Demra</option>
+							<option>Gulshan</option>
+						</select>
+					</div>
+
+					<div style="overflow-x: auto">
+						<table class="machine-table">
+							<thead>
+								<tr>
+									<th>Machine ID</th>
+									<th>Status</th>
+									<th>District / Zone</th>
+									<th>Today's Count</th>
+									<th>Dominant Species</th>
+									<th>Temp</th>
+									<th>Humidity</th>
+									<th>Battery</th>
+									<th>Last Sync</th>
+								</tr>
+							</thead>
+							<tbody id="machineTableBody"></tbody>
+						</table>
+					</div>
+
+					<div class="pagination">
+						<button class="page-btn" onclick="changePage(-1)">
+							← Previous
+						</button>
+						<span class="page-info" id="pageInfo"
+							>Page 1 of 45</span
+						>
+						<button class="page-btn" onclick="changePage(1)">
+							Next →
+						</button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- ══════════════════════════════════════════
+     PAGE: SPECIES ANALYTICS
+══════════════════════════════════════════ -->
+		<div id="page-species" class="page">
+			<div class="page-inner">
+				<div class="section-header">
+					<div>
+						<div class="section-title">Species Analytics</div>
+						<div class="section-sub">
+							Breakdown by species · current surveillance period
+						</div>
+					</div>
+				</div>
+
+				<div class="species-grid mb24" id="speciesCards"></div>
+
+				<div class="grid-2 mb24">
+					<div class="card">
+						<div class="card-header">
+							<span class="card-title-lg"
+								>Species Trend — Last 30 Days</span
+							>
+						</div>
+						<div class="chart-wrap" style="height: 260px">
+							<canvas id="speciesTrendChart"></canvas>
+						</div>
+					</div>
+
+					<div class="card">
+						<div class="card-header">
+							<span class="card-title-lg"
+								>Species by District</span
+							>
+						</div>
+						<div class="chart-wrap" style="height: 260px">
+							<canvas id="speciesDistrictChart"></canvas>
+						</div>
+					</div>
+				</div>
+
+				<div class="card">
+					<div class="card-header">
+						<span class="card-title-lg"
+							>Culex pipiens vs. Others — Confusion Risk
+							Monitor</span
+						>
+						<span class="risk-badge medium">Watch</span>
+					</div>
+					<div
+						style="
+							font-size: 13px;
+							color: var(--text-secondary);
+							margin-bottom: 16px;
+						"
+					>
+						Classification model confidence tracking. Low-confidence
+						detections are flagged for manual review.
+					</div>
+					<div class="chart-wrap" style="height: 180px">
+						<canvas id="confusionChart"></canvas>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- ══════════════════════════════════════════
+     PAGE: REPORTS
+══════════════════════════════════════════ -->
+		<div id="page-reports" class="page">
+			<div class="page-inner">
+				<div class="section-header">
+					<div>
+						<div class="section-title">Surveillance Reports</div>
+						<div class="section-sub">
+							Generated weekly · last 4 weeks
+						</div>
+					</div>
+					<button class="btn-primary">+ Generate Report</button>
+				</div>
+
+				<div class="reports-grid" id="reportsGrid"></div>
+			</div>
+		</div>
+
+		<!-- App logic -->
+		<script src="app.js"></script>
+	</body>
+</html>
